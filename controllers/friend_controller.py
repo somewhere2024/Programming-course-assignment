@@ -1,20 +1,9 @@
-# -*- coding: utf-8 -*-
-"""
-好友控制器
-"""
-
 from models.friend import Friend, FriendRequest
 from controllers.user_controller import user_controller
 
 
 class FriendController:
-    """好友控制器类"""
-    
     def get_friends(self):
-        """
-        获取好友列表
-        :return: (是否成功, 消息, 好友列表)
-        """
         current_user = user_controller.get_current_user()
         if not current_user:
             return False, "请先登录", []
@@ -23,10 +12,6 @@ class FriendController:
         return True, "", friends
     
     def add_friend(self, friend_id, message=None):
-        """
-        添加好友（发送好友申请）
-        :return: (是否成功, 消息)
-        """
         current_user = user_controller.get_current_user()
         if not current_user:
             return False, "请先登录"
@@ -46,10 +31,6 @@ class FriendController:
             return False, "发送好友申请失败"
     
     def delete_friend(self, friend_id):
-        """
-        删除好友
-        :return: (是否成功, 消息)
-        """
         current_user = user_controller.get_current_user()
         if not current_user:
             return False, "请先登录"
@@ -65,10 +46,6 @@ class FriendController:
             return False, "删除好友失败"
     
     def get_pending_requests(self):
-        """
-        获取待处理的好友申请
-        :return: (是否成功, 消息, 申请列表)
-        """
         current_user = user_controller.get_current_user()
         if not current_user:
             return False, "请先登录", []
@@ -77,10 +54,6 @@ class FriendController:
         return True, "", requests
     
     def accept_friend_request(self, request_id):
-        """
-        接受好友申请
-        :return: (是否成功, 消息)
-        """
         current_user = user_controller.get_current_user()
         if not current_user:
             return False, "请先登录"
@@ -91,10 +64,6 @@ class FriendController:
             return False, "处理好友申请失败"
     
     def reject_friend_request(self, request_id):
-        """
-        拒绝好友申请
-        :return: (是否成功, 消息)
-        """
         current_user = user_controller.get_current_user()
         if not current_user:
             return False, "请先登录"
@@ -105,10 +74,6 @@ class FriendController:
             return False, "处理好友申请失败"
     
     def update_remark(self, friend_id, remark):
-        """
-        更新好友备注
-        :return: (是否成功, 消息)
-        """
         current_user = user_controller.get_current_user()
         if not current_user:
             return False, "请先登录"
@@ -118,7 +83,5 @@ class FriendController:
         else:
             return False, "更新备注失败"
 
-
-# 创建全局好友控制器实例
 friend_controller = FriendController()
 

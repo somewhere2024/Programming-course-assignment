@@ -1,8 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-用户控制器
-"""
-
 from models.user import User
 from utils.helpers import validate_username, validate_password, validate_email
 
@@ -14,10 +9,6 @@ class UserController:
         self.current_user = None
     
     def register(self, username, password, confirm_password, nickname, email=None):
-        """
-        用户注册
-        :return: (是否成功, 消息, 用户ID)
-        """
         # 验证用户名
         valid, msg = validate_username(username)
         if not valid:
@@ -55,10 +46,6 @@ class UserController:
             return False, "注册失败，请稍后重试", None
     
     def login(self, username, password):
-        """
-        用户登录
-        :return: (是否成功, 消息, User对象)
-        """
         if not username or not password:
             return False, "用户名和密码不能为空", None
         
@@ -73,10 +60,6 @@ class UserController:
             return False, "用户名或密码错误", None
     
     def logout(self):
-        """
-        退出登录
-        :return: 是否成功
-        """
         if self.current_user:
             # 更新用户状态为离线
             User.update_status(self.current_user.id, 0)
@@ -85,17 +68,9 @@ class UserController:
         return False
     
     def get_current_user(self):
-        """
-        获取当前登录用户
-        :return: User对象
-        """
         return self.current_user
     
     def search_users(self, keyword):
-        """
-        搜索用户
-        :return: (是否成功, 消息, 用户列表)
-        """
         if not keyword or len(keyword.strip()) == 0:
             return False, "搜索关键词不能为空", []
         

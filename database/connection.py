@@ -110,8 +110,9 @@ class DatabaseConnection:
             return None
         
         try:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT LAST_INSERT_ID()")
+            # 使用普通cursor（非DictCursor）获取ID
+            with connection.cursor(pymysql.cursors.Cursor) as cursor:
+                cursor.execute("SELECT LAST_INSERT_ID() as id")
                 result = cursor.fetchone()
                 return result[0] if result else None
         except pymysql.Error as e:

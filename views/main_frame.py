@@ -7,6 +7,7 @@ import wx
 from controllers.user_controller import user_controller
 from controllers.friend_controller import friend_controller
 from controllers.message_controller import message_controller
+from controllers.group_controller import group_controller
 from utils.helpers import format_datetime
 
 
@@ -32,31 +33,27 @@ class MainFrame(wx.Frame):
         # 创建面板
         panel = wx.Panel(self)
         
-        # 创建主布局（左右分栏）
-        main_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        # 创建主布局（使用标签页）
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
         
-        # 左侧面板 - 好友列表
-        left_panel = self.create_left_panel(panel)
-        main_sizer.Add(left_panel, 1, wx.EXPAND | wx.ALL, 5)
+        # 创建标签页控件
+        self.notebook = wx.Notebook(panel)
         
-        # 分隔线
-        line = wx.StaticLine(panel, style=wx.LI_VERTICAL)
-        main_sizer.Add(line, 0, wx.EXPAND | wx.ALL, 5)
+        # 好友标签页
+        friend_panel = self.create_friend_panel(self.notebook)
+        self.notebook.AddPage(friend_panel, "💬 好友")
         
-        # 右侧面板 - 欢迎信息
-        right_panel = wx.Panel(panel)
-        right_sizer = wx.BoxSizer(wx.VERTICAL)
-        welcome_text = wx.StaticText(right_panel, label=f"欢迎, {user.nickname}!\n\n选择一个好友开始聊天")
-        welcome_font = wx.Font(14, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
-        welcome_text.SetFont(welcome_font)
-        right_sizer.Add(welcome_text, 1, wx.ALL | wx.ALIGN_CENTER, 20)
-        right_panel.SetSizer(right_sizer)
-        main_sizer.Add(right_panel, 2, wx.EXPAND | wx.ALL, 5)
+        # 群聊标签页
+        group_panel = self.create_group_panel(self.notebook)
+        self.notebook.AddPage(group_panel, "👥 群聊")
+        
+        main_sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
         
         panel.SetSizer(main_sizer)
         
-        # 加载好友列表
+        # 加载好友列表和群聊列表
         self.load_friends()
+        self.load_groups()
         
         # 设置定时器刷新好友列表（每30秒）
         self.timer = wx.Timer(self)
@@ -98,8 +95,8 @@ class MainFrame(wx.Frame):
         
         self.SetMenuBar(menubar)
     
-    def create_left_panel(self, parent):
-        """创建左侧面板"""
+    def create_friend_panel(self, parent):
+        """创建好友面板"""
         left_panel = wx.Panel(parent)
         left_sizer = wx.BoxSizer(wx.VERTICAL)
         
@@ -147,6 +144,150 @@ class MainFrame(wx.Frame):
         
         left_panel.SetSizer(left_sizer)
         return left_panel
+    
+    def create_group_panel(self, parent):
+        """创建群聊面板"""
+        group_panel = wx.Panel(parent)
+        group_sizer = wx.BoxSizer(wx.VERTICAL)
+        
+        # 搜索框
+        search_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.group_search_text = wx.TextCtrl(group_panel, size=(-1, 30))
+        self.group_search_text.SetHint("搜索群组...")
+        search_btn = wx.Button(group_panel, label="搜索", size=(60, 30))
+        search_btn.Bind(wx.EVT_BUTTON, self.on_search_group)
+        search_sizer.Add(self.group_search_text, 1, wx.EXPAND | wx.RIGHT, 5)
+        search_sizer.Add(search_btn, 0)
+        group_sizer.Add(search_sizer, 0, wx.EXPAND | wx.ALL, 5)
+        
+        # 群组列表
+        self.group_list = wx.ListCtrl(group_panel, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+        self.group_list.AppendColumn("群组名称", width=180)
+        self.group_list.AppendColumn("成员数", width=70)
+        self.group_list.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self.on_group_double_click)
+        self.group_list.Bind(wx.EVT_LIST_ITEM_RIGHT_CLICK, self.on_group_right_click)
+        
+        group_sizer.Add(self.group_list, 1, wx.EXPAND | wx.ALL, 5)
+        
+        # 按钮区域（第一行）
+        btn_sizer1 = wx.BoxSizer(wx.HORIZONTAL)
+        create_group_btn = wx.Button(group_panel, label="➕ 创建群组")
+        create_group_btn.Bind(wx.EVT_BUTTON, self.on_create_group)
+        
+        btn_sizer1.Add(create_group_btn, 1, wx.EXPAND)
+        group_sizer.Add(btn_sizer1, 0, wx.EXPAND | wx.ALL, 5)
+        
+        # 按钮区域（第二行）
+        btn_sizer2 = wx.BoxSizer(wx.HORIZONTAL)
+        refresh_group_btn = wx.Button(group_panel, label="🔄 刷新")
+        refresh_group_btn.SetBackgroundColour(wx.Colour(76, 175, 80))
+        refresh_group_btn.SetForegroundColour(wx.WHITE)
+        refresh_group_btn.Bind(wx.EVT_BUTTON, self.on_refresh_groups)
+        
+        btn_sizer2.Add(refresh_group_btn, 1, wx.EXPAND)
+        group_sizer.Add(btn_sizer2, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
+        
+        group_panel.SetSizer(group_sizer)
+        return group_panel
+    
+    def load_groups(self):
+        """加载群组列表"""
+        from database.connection import db
+        db.refresh_connection()
+        
+        self.group_list.DeleteAllItems()
+        
+        success, msg, groups = group_controller.get_my_groups()
+        
+        if success:
+            for group in groups:
+                group_name = group['group_name']
+                member_count = group.get('member_count', 0)
+                
+                index = self.group_list.InsertItem(self.group_list.GetItemCount(), group_name)
+                self.group_list.SetItem(index, 1, str(member_count))
+                
+                # 保存群组ID
+                self.group_list.SetItemData(index, group['id'])
+    
+    def on_group_double_click(self, event):
+        """双击群组打开群聊窗口"""
+        index = event.GetIndex()
+        if index >= 0:
+            group_id = self.group_list.GetItemData(index)
+            group_name = self.group_list.GetItemText(index, 0)
+            
+            # 打开群聊窗口
+            from views.group_chat_frame import GroupChatFrame
+            group_chat_frame = GroupChatFrame(self.user, group_id, group_name)
+    
+    def on_group_right_click(self, event):
+        """群组右键菜单"""
+        index = event.GetIndex()
+        if index >= 0:
+            menu = wx.Menu()
+            chat_item = menu.Append(wx.ID_ANY, "打开群聊")
+            quit_item = menu.Append(wx.ID_ANY, "退出群组")
+            
+            self.Bind(wx.EVT_MENU, lambda e: self.on_group_double_click(event), chat_item)
+            self.Bind(wx.EVT_MENU, lambda e: self.on_quit_group(index), quit_item)
+            
+            self.PopupMenu(menu)
+            menu.Destroy()
+    
+    def on_quit_group(self, index):
+        """退出群组"""
+        group_id = self.group_list.GetItemData(index)
+        group_name = self.group_list.GetItemText(index, 0)
+        
+        dlg = wx.MessageDialog(self, f"确定要退出群组 {group_name} 吗？",
+                               "确认退出", wx.YES_NO | wx.ICON_QUESTION)
+        
+        if dlg.ShowModal() == wx.ID_YES:
+            success, msg = group_controller.quit_group(group_id)
+            if success:
+                wx.MessageBox(msg, "成功", wx.OK | wx.ICON_INFORMATION)
+                self.load_groups()
+            else:
+                wx.MessageBox(msg, "错误", wx.OK | wx.ICON_ERROR)
+        
+        dlg.Destroy()
+    
+    def on_create_group(self, event):
+        """创建群组"""
+        from views.create_group_dialog import CreateGroupDialog
+        dlg = CreateGroupDialog(self)
+        if dlg.ShowModal() == wx.ID_OK:
+            self.load_groups()
+        dlg.Destroy()
+    
+    def on_search_group(self, event):
+        """搜索群组"""
+        keyword = self.group_search_text.GetValue().strip()
+        if not keyword:
+            self.load_groups()
+            return
+        
+        # 在我的群组列表中搜索
+        self.group_list.DeleteAllItems()
+        success, msg, groups = group_controller.get_my_groups()
+        
+        if success:
+            for group in groups:
+                group_name = group['group_name']
+                if keyword.lower() in group_name.lower():
+                    member_count = group.get('member_count', 0)
+                    index = self.group_list.InsertItem(self.group_list.GetItemCount(), group_name)
+                    self.group_list.SetItem(index, 1, str(member_count))
+                    self.group_list.SetItemData(index, group['id'])
+    
+    def on_refresh_groups(self, event):
+        """刷新群组列表"""
+        self.load_groups()
+        
+        import datetime
+        current_time = datetime.datetime.now().strftime("%H:%M:%S")
+        self.SetStatusText(f"✓ 群组列表已刷新 - {current_time}")
     
     def load_friends(self):
         """加载好友列表（实时刷新）"""
@@ -289,6 +430,7 @@ class MainFrame(wx.Frame):
     def on_timer(self, event):
         """定时刷新"""
         self.load_friends()
+        self.load_groups()
         
         # 静默更新状态栏
         import datetime
